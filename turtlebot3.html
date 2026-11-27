@@ -3,93 +3,89 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Projet Robotique Mobile - TurtleBot3</title>
+<title>Contrôle et navigation autonome du TurtleBot3 — TurtleBot3</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
-
 </head>
 <body>
+<a href="index.html" class="back-link">&larr; Retour à l'accueil du portfolio</a>
 
-    <a href="index.html" class="back-link">&larr; Retour à l'accueil du portfolio</a>
+<header>
+<h1>Contrôle et navigation autonome du TurtleBot3</h1>
+<p>Robotique mobile avec ROS : PID, lidar, service, action et SLAM.</p>
+</header>
 
-    <header>
-        <h1>Projet : Robotique Mobile et Navigation Autonome</h1>
-        <p>Application sur Robot TurtleBot3 (ROS / C++ / Python)</p>
-    </header>
+<div class="section">
+<h2>Présentation du projet</h2>
+<p>Ce projet de 4<sup>e</sup> année à l'ESIEE Paris (E4SE) consiste à piloter un <strong>TurtleBot3 burger</strong> avec ROS. Le robot se déplace et tourne sur lui-même grâce à ses roues ; sa carte OpenCR mesure l'odométrie et un lidar à 360° scanne l'environnement.</p>
+<p>Le travail est fait par étapes, et chaque étape ajoute une fonction au nœud principal, le <strong>contrôleur</strong>. Les essais ont été faits sous Gazebo et avec le robot.</p></div>
 
-    <div class="section">
-        <h2>Présentation du Projet</h2>
-        <p>Ce projet met en œuvre la navigation autonome, l'asservissement cinématique, le traitement des données capteurs (Lidar) et la cartographie (SLAM) sur un robot mobile TurtleBot3 dans un environnement ROS (Robot Operating System).</p>
-        
-        <div class="note">
-            <strong>Rappel environnement :</strong> Exécuter <code>source init.sh</code> à chaque démarrage de session ou du simulateur Gazebo / TB3.<br>
-            <strong>Mise à jour horloge Raspberry :</strong> <code>horloge.sh</code>
-        </div>
-    </div>
+<div class="section">
+<h2>Objectifs</h2>
+<ul>
+<li>envoyer des commandes de vitesse (<code>/cmd_vel</code>) et piloter le robot au clavier ;</li>
+<li>lire sa position grâce à l'odométrie (<code>/odom</code>) ;</li>
+<li>l'envoyer vers un point (x, y) avec un asservissement PID en angle et en distance ;</li>
+<li>détecter les obstacles avec le lidar et les afficher dans RViz ;</li>
+<li>organiser l'application avec un service, une action et un topic de trajectoire ;</li>
+<li>cartographier l'environnement (SLAM) et suivre une trajectoire planifiée.</li>
+</ul></div>
 
-    <div class="section">
-        <h2>Modules et Étapes du Projet</h2>
+<div class="section">
+<h2>Architecture</h2>
+<p>L'application est composée de plusieurs nœuds qui communiquent avec des topics, un service et une action :</p>
+<table>
+<tr><th>Nœud</th><th>Rôle</th><th>Échanges</th></tr>
+<tr><td><code>controleur</code></td><td>PID, modes, service, serveur d'action</td><td>publie <code>/cmd_vel</code> ; lit <code>/odom</code>, <code>/keyboard_input</code>, <code>/obstacle_front</code></td></tr>
+<tr><td><code>detector</code></td><td>Traitement du lidar</td><td>lit <code>/scan</code> ; publie <code>/obstacle_front</code> et <code>/lidar_visualization</code></td></tr>
+<tr><td><code>client_action</code></td><td>Gestionnaire de mission</td><td>lit <code>/consigne_trajectoire</code> ; appelle l'action <code>move_action</code></td></tr>
+<tr><td><code>key_input_node</code></td><td>Clavier</td><td>publie <code>/keyboard_input</code></td></tr>
+</table>
+<p>Le package s'appelle <code>tb3_projet_lb</code>. Le contrôleur tourne à 15 Hz.</p></div>
 
-        <!-- Module 1 -->
-        <div class="scenario-card">
-            <h3>1. Accès au Robot & Environnement de Développement</h3>
-            <p class="desc">Connexion SSH (via MobaXterm) sur la carte Raspberry du TurtleBot3, transfert du package dans <code>catkin_ws/src</code> et lancement des communications bas niveau (OpenCR) :</p>
-            <ul>
-                <li>Lancement : <code>roslaunch turtlebot3_bringup turtlebot3_robot.launch</code></li>
-                <li>Création du package ROS avec les dépendances nécessaires (<code>roscpp</code>, <code>rospy</code>, <code>sensor_msgs</code>, <code>geometry_msgs</code>, <code>tf</code>, etc.).</li>
-            </ul>
-        </div>
+<div class="section">
+<h2>Pages du projet</h2>
+<div class="scenario-card">
+<a href="tb3_pilotage.html">1. Contrôleur, navigation manuelle et PID</a>
+<p class="desc">Commandes de vitesse, machine à états, clavier, odométrie et asservissements en angle et en position.</p>
+</div>
+<div class="scenario-card">
+<a href="tb3_lidar.html">2. Perception avec le lidar</a>
+<p class="desc">Découpage en 8 régions, marqueurs RViz et filtrage des murs connus de la carte.</p>
+</div>
+<div class="scenario-card">
+<a href="tb3_ros.html">3. Service, action et trajectoires</a>
+<p class="desc">/set_behavior sécurisé, action Move, gestion de trajectoires et arrêt devant un obstacle.</p>
+</div>
+<div class="scenario-card">
+<a href="tb3_slam.html">4. SLAM, planification et limites</a>
+<p class="desc">Cartographie avec Gmapping, trajectoire A* simplifiée et limites du projet.</p>
+</div>
+</div>
 
-        <!-- Module 2 -->
-        <div class="scenario-card">
-            <h3>2. Contrôleur ROS & Topics (Nœud Contrôleur)</h3>
-            <p class="desc">Développement du nœud contrôleur en C++ :</p>
-            <ul>
-                <li>Création d'un publisher périodique (toutes les 2 sec) pour envoyer des messages de log sur le topic <code>/log</code>.</li>
-                <li>Mise en place d'un fichier de lancement <code>run.launch</code> dans le dossier <code>launch/</code>.</li>
-                <li>Pilotage du robot (fonctions <code>avancer()</code>, <code>reculer()</code>, <code>arreter()</code>) et gestion propre de l'arrêt d'urgence via le signal <code>CTRL+C</code> (<code>sigintHandler</code>).</li>
-            </ul>
-        </div>
+<div class="section">
+<h2>Fichiers du projet</h2>
+<p>Le code source du package est téléchargeable :</p>
+<table>
+<tr><th>Fichier</th><th>Rôle</th></tr>
+<tr><td><a href="turtlebot3/src/controleur.cpp" download>controleur.cpp</a></td><td>Contrôleur : modes, PID, service, serveur d'action</td></tr>
+<tr><td><a href="turtlebot3/src/detector.cpp" download>detector.cpp</a></td><td>Lidar : 8 régions, marqueurs RViz, /obstacle_front, filtre de carte</td></tr>
+<tr><td><a href="turtlebot3/src/client_action.cpp" download>client_action.cpp</a></td><td>Gestionnaire de mission : file de points, /consigne_trajectoire, simplification</td></tr>
+<tr><td><a href="turtlebot3/src/key_input_node.cpp" download>key_input_node.cpp</a></td><td>Lecture du clavier (nœud fourni)</td></tr>
+<tr><td><a href="turtlebot3/src/serveur_action.cpp" download>serveur_action.cpp</a></td><td>Serveur d'action d'exemple (compteur), utilisé pour les premiers tests</td></tr>
+<tr><td><a href="turtlebot3/src/Move.action" download>Move.action</a></td><td>Définition de l'action de déplacement</td></tr>
+<tr><td><a href="turtlebot3/src/set_behavior.srv" download>set_behavior.srv</a></td><td>Définition du service de changement de mode</td></tr>
+<tr><td><a href="turtlebot3/src/run.launch" download>run.launch</a></td><td>Lancement du contrôleur</td></tr>
+<tr><td><a href="turtlebot3/src/rviz_tb3.launch" download>rviz_tb3.launch</a></td><td>Robot, detector et RViz</td></tr>
+<tr><td><a href="turtlebot3/src/run_controleur_and_detector.launch" download>run_controleur_and_detector.launch</a></td><td>Contrôleur et detector ensemble</td></tr>
+<tr><td><a href="turtlebot3/src/tb3_lidar.rviz" download>tb3_lidar.rviz</a></td><td>Configuration RViz</td></tr>
+<tr><td><a href="turtlebot3/src/CMakeLists.txt" download>CMakeLists.txt</a></td><td>Compilation</td></tr>
+<tr><td><a href="turtlebot3/src/package.xml" download>package.xml</a></td><td>Dépendances du package</td></tr>
+</table>
+</div>
 
-        <!-- Module 3 -->
-        <div class="scenario-card">
-            <h3>3. Contrôle & Navigation du TB3</h3>
-            <p class="desc">Mise en œuvre des modes de déplacement :</p>
-            <ul>
-                <li><strong>Mode Manuel :</strong> Pilotage au clavier via <code>key_input_node.cpp</code> avec respect des vitesses max (<code>MAX_LINEAR_SPEED</code>, <code>MAX_ANGULAR_SPEED</code>).</li>
-                <li><strong>Mode Autonome (Odométrie & PID) :</strong> Lecture de la position, conversion des quaternions en angles d'Euler (Yaw) via <code>tf::getYaw()</code>, et asservissement PID en position linéaire et angulaire.</li>
-                <li><strong>Cinématique inverse :</strong> Calcul de trajectoire vers un point <code>(x, y)</code> cartésien via <code>atan2()</code> et <code>sqrt()</code> (ou via <code>2D Nav Goal</code> dans RViz).</li>
-            </ul>
-        </div>
 
-        <!-- Module 4 -->
-        <div class="scenario-card">
-            <h3>4. Perception de l'Environnement (LIDAR LDS-01 / LDS-02)</h3>
-            <p class="desc">Traitement des scans laser pour la détection d'obstacles :</p>
-            <ul>
-                <li>Aquisition du topic <code>sensor_msgs/LaserScan</code> et filtrage des valeurs invalides hors <code>range_min</code> / <code>range_max</code>.</li>
-                <li>Division de l'environnement proche en 8 régions et calcul de la distance minimale par zone.</li>
-                <li>Visualisation dynamique sous RViz à l'aide de marqueurs <code>visualization_msgs/MarkerArray</code>.</li>
-            </ul>
-        </div>
-
-        <!-- Module 5 -->
-        <div class="scenario-card">
-            <h3>5. Actions, Services & SLAM (Cartographie)</h3>
-            <p class="desc">Fonctionnalités avancées et cartographie simultanée :</p>
-            <ul>
-                <li><strong>Actions & Services :</strong> Utilisation de <code>Move.action</code> et création de <code>pos_service.srv</code> pour gérer une liste de positions cibles séquentielles stockées dans un vecteur (<code>std::vector&lt;Pose2D&gt;</code>).</li>
-                <li><strong>SLAM :</strong> Lancement du Gmapping (<code>turtlebot3_slam.launch</code>) et téléopération pour cartographier l'environnement.</li>
-                <li><strong>Sauvegarde de carte :</strong> Utilisation de <code>map_server map_saver</code> (génération des fichiers <code>map.pgm</code> et <code>map.yaml</code>).</li>
-                <li><strong>Planification :</strong> Intégration du package <code>AStar-ROS</code> pour la navigation sur grille d'occupation.</li>
-            </ul>
-        </div>
-    </div>
-
-    <footer>
-        <p>&copy; 2026 Titouan Fourneau | Projet Robotique ESIEE Paris</p>
-    </footer>
-
+<footer><p>&copy; 2026 Titouan Fourneau</p></footer>
 </body>
 </html>
