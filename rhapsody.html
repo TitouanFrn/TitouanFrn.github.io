@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Régulateur-limiteur de vitesse et kit mains-libres Bluetooth — Rhapsody</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a href="index.html" class="back-link">&larr; Retour à l'accueil du portfolio</a>
+
+<header>
+<h1>Régulateur-limiteur de vitesse et kit mains-libres Bluetooth</h1>
+<p>Spécification par statecharts et simulation sous IBM Rhapsody.</p>
+</header>
+
+<div class="section">
+<h2>Présentation du projet</h2>
+<p>Mini-projet réalisé avec <strong>Lisa Boulard</strong> : spécifier et simuler, avec des <strong>statecharts sous IBM Rhapsody</strong>, un véhicule équipé d'un <strong>régulateur de vitesse</strong>, d'un <strong>limiteur de vitesse</strong> et d'un <strong>kit mains-libres Bluetooth</strong>.</p>
+<p>Chaque comportement est modélisé par un diagramme d'états, et le tout est piloté depuis un tableau de bord simulé (panel diagram) où l'on joue le rôle du conducteur : clé de contact, pédales, boutons du volant, téléphone.</p><div class="img-container"><img src="rhapsody/ihm.jpg" alt="Tableau de bord de simulation sous Rhapsody" loading="lazy"><p class="desc">Panel diagram : tableau de bord du véhicule et environnement de simulation (pente de la route, distance au véhicule qui précède).</p></div>
+</div>
+
+<div class="section">
+<h2>Les statecharts</h2>
+<table>
+<tr><th>Statechart</th><th>Rôle</th></tr>
+<tr><td>Alimentation</td><td>Clé de contact : Off, Main libre, démarrage, On</td></tr>
+<tr><td>Simu_Vitesse_Déplacement</td><td>Calcul périodique de la vitesse et de la distance</td></tr>
+<tr><td>Gestion_pédales_moteur</td><td>Accélération et freinage, priorité au frein</td></tr>
+<tr><td>Gestion carburant/batterie</td><td>Recharges du carburant et des batteries</td></tr>
+<tr><td>Mode_AUTO</td><td>Régulateur (avec régulateur adaptatif) et limiteur, exclusifs</td></tr>
+<tr><td>Boutons set+ / set-</td><td>Détection d'appui simple ou double</td></tr>
+<tr><td>Interface téléphone</td><td>Jumelage, connexion, messages et appels</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Pages du projet</h2>
+<div class="scenario-card">
+<a href="rhapsody_vehicule.html">1. Modélisation et simulation du véhicule</a>
+<p class="desc">Tableau de bord, clé de contact, déplacement, pédales et gestion de l'énergie.</p>
+</div>
+<div class="scenario-card">
+<a href="rhapsody_regulateur.html">2. Régulateur, limiteur et boutons set+ / set-</a>
+<p class="desc">Activation, pause, régulateur adaptatif, système d'urgence, limiteur et double appui.</p>
+</div>
+<div class="scenario-card">
+<a href="rhapsody_bluetooth.html">3. Kit mains-libres Bluetooth</a>
+<p class="desc">Jumelage par code, connexion automatique, messages et appels.</p>
+</div>
+</div>
+
+<div class="section">
+<h2>À savoir</h2>
+<p>Seul le rapport a été fourni pour ce projet : le modèle Rhapsody lui-même n'est pas téléchargeable sur cette page. Les schémas viennent directement des diagrammes du rapport.</p></div>
+
+
+<footer><p>&copy; 2026 Titouan Fourneau</p></footer>
+</body>
+</html>

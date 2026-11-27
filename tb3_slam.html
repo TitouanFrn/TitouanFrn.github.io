@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4. SLAM, planification et limites — TurtleBot3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a href="turtlebot3.html" class="back-link">&larr; Retour au projet TurtleBot3</a>
+
+<header>
+<h1>4. SLAM, planification et limites</h1>
+<p>Cartographie avec Gmapping, trajectoire A* simplifiée et limites du projet.</p>
+</header>
+
+<div class="section">
+<h2>Cartographie (SLAM)</h2>
+<p>Le SLAM construit une carte de l'environnement en même temps que le robot se localise. La méthode par défaut du package <code>turtlebot3_slam</code>, <strong>Gmapping</strong>, a été utilisée avec le modèle burger. Le robot explore la zone en téléopération au clavier, en évitant de changer trop vite les vitesses :</p><pre><code>export TURTLEBOT3_MODEL=burger
+roslaunch turtlebot3_slam turtlebot3_slam.launch
+roslaunch turtlebot3_teleop turtlebot3_teleop_key.launch
+rosrun map_server map_saver -f ~/map</code></pre>
+<p>La carte est une grille d'occupation (<code>map.pgm</code> et <code>map.yaml</code>) : blanc pour une zone libre, noir pour une zone occupée et gris pour une zone inconnue.</p><div class="img-container"><img src="turtlebot3/carte-slam.jpg" alt="Carte obtenue par SLAM" loading="lazy"><p class="desc">Carte de l'environnement obtenue avec le SLAM (grille d'occupation).</p></div>
+</div>
+
+<div class="section">
+<h2>Navigation avec une trajectoire planifiée</h2>
+<p>Le sujet fournit un package de planification avec l'algorithme <strong>A*</strong> (<code>path_generator</code>). On place le robot avec « 2D Pose Estimate » dans RViz, puis on indique la destination avec « 2D Nav Goal ». La trajectoire calculée est publiée sur un topic de type <code>Path</code> que <code>client_action</code> suit jusqu'au point final : conversion dans le repère <code>odom</code>, simplification, puis envoi des points un par un à l'action.</p></div>
+
+<div class="section">
+<h2>Trajectoire plus lisse</h2>
+<p>Une trajectoire planifiée contient beaucoup de petits points, et le robot s'arrêterait et tournerait à chaque point. Un filtre sur la trajectoire reçue ne garde que les points qui s'écartent de plus d'une tolérance du segment qui les entoure, avec deux fonctions : <code>distSegment</code> (distance d'un point à un segment) et <code>simplifier</code>, récursive (même principe que l'algorithme de Ramer–Douglas–Peucker).</p><pre><code>void simplifier(const std::vector<Pose2D> &pts, size_t i0, size_t i1,
+                std::vector<bool> &garde) {
+  if (i1 <= i0 + 1) return;
+  double dmax = 0.0; size_t imax = i0;
+  for (size_t i = i0 + 1; i < i1; i++) {
+    double d = distSegment(pts[i], pts[i0], pts[i1]);
+    if (d > dmax) { dmax = d; imax = i; }
+  }
+  if (dmax > TOLERANCE) {
+    garde[imax] = true;
+    simplifier(pts, i0, imax, garde);
+    simplifier(pts, imax, i1, garde);
+  }
+}</code></pre>
+<p>Le premier et le dernier point sont toujours gardés : la destination finale est conservée.</p></div>
+
+<div class="section">
+<h2>Obstacles</h2>
+<p>Seul l'<strong>arrêt</strong> devant l'obstacle est implémenté. Pour qu'il ne se déclenche pas à cause des murs déjà présents sur la carte, <code>detector</code> ignore les points du lidar qui tombent sur un mur connu : seul un obstacle absent de la carte arrête le robot.</p></div>
+
+<div class="section">
+<h2>Limites</h2>
+<ul>
+<li><strong>Évitement :</strong> la politique <code>contournement</code> est acceptée par le service mais n'a pas d'effet (faute de temps).</li>
+<li><strong>Arrêt :</strong> il n'a pas de délai maximal et ne surveille que le secteur avant (±15°).</li>
+<li><strong>Batterie :</strong> le niveau est simulé (2 % par mètre), car la lecture du capteur n'a pas été implémentée.</li>
+</ul></div>
+
+
+<footer><p>&copy; 2026 Titouan Fourneau</p></footer>
+</body>
+</html>

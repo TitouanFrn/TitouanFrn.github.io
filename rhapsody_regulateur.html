@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2. Régulateur, limiteur et boutons set+ / set- — Rhapsody</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a href="rhapsody.html" class="back-link">&larr; Retour au projet Rhapsody</a>
+
+<header>
+<h1>2. Régulateur, limiteur et boutons set+ / set-</h1>
+<p>Activation, régulateur adaptatif, urgence, limiteur et double appui.</p>
+</header>
+
+<div class="section">
+<h2>Le régulateur de vitesse</h2>
+<p>Il compare en continu la vitesse mesurée à la vitesse de consigne et calcule le couple moteur nécessaire pour la maintenir, y compris sur une route en pente. Le régulateur et le limiteur sont regroupés dans un état composite <strong>Mode_AUTO</strong>, qui garantit leur <strong>exclusivité</strong> : le conducteur active l'un ou l'autre.</p><div class="img-container"><img src="rhapsody/regulateur.jpg" alt="Statechart du régulateur de vitesse" loading="lazy"><p class="desc">Statechart du régulateur : mode régulation, régulateur adaptatif et urgence.</p></div>
+</div>
+
+<div class="section">
+<h2>Activation, pause et désactivation</h2>
+<ul>
+<li><strong>Activation :</strong> un appui sur <code>evOnOff</code> active le régulateur si la vitesse est d'au moins 30 km/h et si le moteur est démarré (<code>speed&gt;=30.0 &amp;&amp; IS_IN(On_dem)</code>). La consigne prend alors la vitesse courante.</li>
+<li><strong>Pause :</strong> le système passe d'abord par l'état <em>pause</em> et n'entre en régulation que si la pédale d'accélération est relâchée. Si le conducteur accélère pendant la régulation, elle est suspendue, puis reprend au relâchement : le véhicule revient progressivement à la consigne.</li>
+<li><strong>Désactivation :</strong> par un nouvel appui sur <code>evOnOff</code>, ou implicitement si le conducteur freine, si la vitesse passe sous 30 km/h ou si le moteur est coupé. Le couple du régulateur est alors remis à zéro.</li>
+</ul>
+<p>Dans l'état <em>normal</em>, set+ et set- modifient la consigne de ±1 km/h (la baisse n'est possible que si elle reste au-dessus de 30 km/h). Le couple vient du code fourni :</p><pre><code>error  = (double)(5.0 * (vitesseConsigne - speed) / 6.0);
+steady = (double)(vitesseConsigne / 12.0);
+throttle = steady + error;</code></pre>
+</div>
+
+<div class="section">
+<h2>Régulateur adaptatif et urgence</h2>
+<p><strong>Choix de conception :</strong> dès que le régulateur est activé, le régulateur adaptatif l'est aussi. C'est un système de sécurité pour l'usager, il nous a semblé préférable de le mettre systématiquement.</p>
+<p>Le conducteur choisit une distance de sécurité <code>d_securite</code> (25, 50 ou 75) :</p>
+<ul>
+<li>si la distance au véhicule qui précède dépasse <code>d_securite × 1,5</code>, le système reste (ou revient) dans l'état <em>normal</em> ;</li>
+<li>sinon, il passe dans <em>reg_adaptatif</em> et le couple est recalculé, puis borné entre 0 et 10 ;</li>
+<li>si la distance est inférieure ou égale au seuil d'urgence <code>d_urg = d_securite / 2</code>, il passe dans <em>urgence_pause</em> : le régulateur est désactivé, le voyant d'alerte s'allume et une <strong>alarme sonore</strong> est émise.</li>
+</ul>
+<p>L'objectif est d'alerter le conducteur pour qu'il reprenne la main : la force de freinage du régulateur étant limitée, c'est toujours à lui de freiner plus fort.</p></div>
+
+<div class="section">
+<h2>Le limiteur de vitesse</h2>
+<p>Le conducteur programme une vitesse à ne pas dépasser : quand le véhicule l'atteint, le limiteur bloque l'effet de la pédale d'accélérateur.</p><div class="img-container"><img src="rhapsody/limiteur.jpg" alt="Statechart du limiteur de vitesse" loading="lazy"><p class="desc">Statechart du limiteur : initialisation, attente, limitation active et mise en pause.</p></div>
+<ol class="steps">
+<li><strong>Activation</strong> par <code>evmode</code>, sans condition sur la vitesse. L'état <em>LIM_init</em> fixe la limite à la vitesse courante moins 5.</li>
+<li><strong>Attente :</strong> par sécurité, le limiteur ne se déclenche pas si la vitesse dépasse déjà la limite. La demande est mémorisée (état <em>LIM_Attente</em>, voyant allumé) jusqu'à ce que la vitesse redescende, puis il passe en <em>LIM_ON</em>.</li>
+<li><strong>Limitation active :</strong> le couple demandé est accepté tant qu'il ne dépasse pas le couple maximal ; une fois la limite atteinte, il est ramené à la valeur de maintien.</li>
+<li><strong>Reprise en main :</strong> le conducteur sort de <em>LIM_ON</em> vers <em>LIM_OFF</em> en demandant la pause ou en enfonçant vigoureusement l'accélérateur (plus de 9), et le limiteur revient quand les conditions sont de nouveau remplies.</li>
+</ol><pre><code>double throttleMax = steady + error;
+if (speed < vitesseConsigne_max) {
+  if (throttleDemande > throttleMax) throttle = throttleMax;
+} else {
+  throttle = steady;
+}</code></pre>
+<p>Un <strong>double appui rapide</strong> (moins de 500 ms) sur set+ ou set- modifie la limite de 10 km/h. Passer du régulateur au limiteur (et inversement) se fait avec <code>evmode</code> ou <code>evOnOff</code>, avec les mêmes conditions d'activation.</p></div>
+
+<div class="section">
+<h2>Boutons set+ et set-</h2>
+<p>Les deux boutons sont partagés entre le régulateur et le limiteur. Un statechart dédié transforme les événements bruts en deux variables, <code>setplus</code> et <code>setmoins</code>, qui valent 0, 1 ou 2 selon le nombre d'appuis :</p>
+<ul>
+<li>un premier appui fait passer à la valeur 1 ;</li>
+<li>un second appui avant 500 ms fait passer à 2 : c'est le double appui ;</li>
+<li>sans second appui, une temporisation de 500 ms remet la valeur à 0.</li>
+</ul>
+<p><strong>Utilisation :</strong> le régulateur réagit à un appui simple (±1 km/h) et le limiteur à un double appui (±10 km/h), ce qui correspond au raccourci demandé dans le cahier des charges.</p><div class="img-container"><img src="rhapsody/setplusmoins.jpg" alt="Statechart de détection des appuis sur set+ et set-" loading="lazy"><p class="desc">Détection de l'appui simple ou double sur set+ et set-.</p></div>
+</div>
+
+
+<footer><p>&copy; 2026 Titouan Fourneau</p></footer>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2. Conception : pics, paires, index et décision — Reconnaissance musicale</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a href="signal_audio.html" class="back-link">&larr; Retour au projet Reconnaissance musicale</a>
+
+<header>
+<h1>2. Conception : pics, paires, index et décision</h1>
+<p>Constellation, clés de paires, index inversé et seuil de décision.</p>
+</header>
+
+<div class="section">
+<h2>Constellation de pics</h2>
+<p>Un pic est un maximum local de S<sub>dB</sub> sur un voisinage de ±d<sub>k</sub> canaux et ±d<sub>m</sub> trames (<code>ordfilt2</code>). Pour que le nombre de pics soit stable d'un morceau à l'autre, deux garde-fous s'ajoutent :</p>
+<ul>
+<li>le spectre utile (200 à 4000 Hz) est découpé en <strong>6 bandes géométriques</strong>, et on ne garde dans chaque bande que les maxima au-dessus de la médiane de la bande ;</li>
+<li>on garde ensuite au plus <strong>5 pics par bande et par seconde</strong>, les plus forts, soit ρ = 30 pics/s au total.</li>
+</ul>
+<p>Le quota par bande répartit les pics sur tout le spectre : sans lui, les basses fréquences, plus énergétiques, captent presque tous les pics.</p><div class="img-container"><img src="signal/constellation.jpg" alt="Signal, périodogramme, spectrogramme et constellation" loading="lazy"><p class="desc">Morceau de démonstration (11,46 s) : 323 pics, soit 28,2 pics par seconde (<code>demo_constellation</code>).</p></div>
+</div>
+
+<div class="section">
+<h2>Voisinage et densité</h2>
+<p>Sur 10 morceaux et 3 tirages de bruit à 10 dB, on a mesuré la densité ρ de pics, la probabilité p qu'un pic de la référence se retrouve dans la requête bruitée, et le produit <strong>ρp²</strong>, proportionnel au nombre de paires survivantes attendues.</p><table>
+<tr><th>Voisinage (d<sub>k</sub>, d<sub>m</sub>)</th><th>ρ (pics/s)</th><th>p</th><th>ρp²</th></tr>
+<tr><td>(3, 2)</td><td>28,3</td><td>0,577</td><td>9,43</td></tr>
+<tr><td>(3, 3)</td><td>27,3</td><td>0,557</td><td>8,47</td></tr>
+<tr><td>(5, 3)</td><td>25,5</td><td>0,551</td><td>7,74</td></tr>
+<tr><td>(7, 4)</td><td>21,9</td><td>0,535</td><td>6,26</td></tr>
+<tr><td>(10, 6)</td><td>16,7</td><td>0,504</td><td>4,23</td></tr>
+</table>
+<p>Un voisinage large donne peu de pics mais plus fiables ; un voisinage étroit en donne beaucoup, dont beaucoup sont fragiles. Le bon critère est ρp² et non p seul, car p seul est maximal quand on garde très peu de pics, ce qui donne une empreinte pauvre. On retient <strong>(3, 2) avec ρ ≈ 30</strong> : à densité égale, c'est lui qui garde le plus de paires survivantes (9,43 contre 7,74 pour le voisinage de départ (5, 3)). Ce gain n'est mesuré que sur 10 morceaux.</p><div class="img-container"><img src="signal/balayage.jpg" alt="ρ, p et ρp² en fonction du voisinage et du quota" loading="lazy"><p class="desc">ρ, p et ρp² en fonction du voisinage et du quota de pics (<code>balayage_q3</code>).</p></div>
+</div>
+
+<div class="section">
+<h2>Paires et clés</h2>
+<p>Chaque pic ancre (m<sub>1</sub>, k<sub>1</sub>) est associé à <strong>F = 10 cibles</strong> (m<sub>2</sub>, k<sub>2</sub>) d'une zone cible : Δm = m<sub>2</sub> − m<sub>1</sub> entre 2 et 31 trames (0,13 s à 2 s) et |k<sub>2</sub> − k<sub>1</sub>| ≤ 60. La clé est :</p>
+<div class="math-block"><p>u = (⌊k<sub>1</sub>/γ<sub>f</sub>⌋, ⌊k<sub>2</sub>/γ<sub>f</sub>⌋, Δm) &nbsp;→&nbsp; environ 2 millions de clés possibles pour γ<sub>f</sub> = 2</p></div>
+<p>La clé est <strong>invariante</strong> parce qu'elle ne dépend que de Δm, jamais de l'instant absolu (rangé dans la valeur, pas dans la clé), et que seules des positions de pics y entrent : elle ne change ni avec le décalage ni avec le volume. Une clé de paire est aussi bien plus sélective qu'un pic seul.</p>
+<h3>Choix de γ<sub>f</sub></h3><table>
+<tr><th>γ<sub>f</sub></th><th>Nb de clés</th><th>Paires parasites</th><th>Seuil</th><th>TBD (%)</th><th>TFD (%)</th></tr>
+<tr><td>1</td><td>7,9 × 10<sup>6</sup></td><td>107,7</td><td>24</td><td>100</td><td>0</td></tr>
+<tr><td><strong>2</strong></td><td><strong>1,98 × 10<sup>6</sup></strong></td><td><strong>429,0</strong></td><td><strong>39</strong></td><td><strong>100</strong></td><td><strong>0</strong></td></tr>
+<tr><td>4</td><td>4,99 × 10<sup>5</sup></td><td>1702,6</td><td>44</td><td>100</td><td>0</td></tr>
+<tr><td>8</td><td>1,27 × 10<sup>5</sup></td><td>6706,1</td><td>90</td><td>98</td><td>0</td></tr>
+</table>
+<p>Plus γ<sub>f</sub> est grand, plus il y a de paires parasites (×4 à chaque doublement) et plus le seuil monte ; seul γ<sub>f</sub> = 8 dégrade le TBD. γ<sub>f</sub> = 1 multiplie par 4 la taille de la table de pointeurs (environ 32 Mo contre 7,9 Mo). On retient γ<sub>f</sub> = 2 comme compromis mémoire/robustesse, sans pouvoir montrer qu'il est meilleur que γ<sub>f</sub> = 1 sur ce test.</p></div>
+
+<div class="section">
+<h2>Index inversé et décision</h2>
+<p><strong>Index :</strong> les couples (clé, morceau, m<sub>1</sub>) sont triés par clé dans un tableau, avec une table de pointeurs <code>debut</code> de taille M + 1. Chercher une clé revient à lire <code>[debut(u), debut(u+1))</code>.</p>
+<p><strong>Vote :</strong> pour chaque paire de la requête et chaque occurrence (id, m<sub>r</sub>), on incrémente la case δ = m<sub>r</sub> − m<sub>q</sub> du morceau id. Pour le bon candidat, les votes se concentrent sur le décalage réel de l'extrait ; pour un faux candidat, ils se répartissent. Le <strong>score</strong> est le maximum de l'histogramme (en sommant deux cases voisines pour tolérer une trame d'écart). Le morceau identifié est celui de score maximal, et la réponse est « inconnu » si ce score est inférieur au seuil s<sub>thr</sub>.</p>
+<h3>Seuil théorique ou calibré</h3>
+<ul>
+<li><strong>Théorique (Poisson) :</strong> pour un morceau absent, les votes par case suivent une loi de Poisson de moyenne λ ≈ 0,018. Le seuil est le plus petit s tel que la probabilité qu'une case dépasse s reste sous 1 % sur toutes les cases : s = 4. Il est <strong>inutilisable</strong> en pratique (TFD = 100 %) car la musique est très structurée (notes répétées, accords), alors que le modèle suppose des clés uniformes.</li>
+<li><strong>Calibré :</strong> on mesure le score maximal des requêtes absentes de la base et on fixe s<sub>thr</sub> = max + 3. La calibration et le test utilisent des morceaux absents différents (indices pairs et impairs). La marge de 3 est arbitraire.</li>
+</ul></div>
+
+<div class="section">
+<h2>Récapitulatif des paramètres</h2>
+<table>
+<tr><th>Paramètre</th><th>Valeur</th><th>Origine</th></tr>
+<tr><td>F<sub>e</sub></td><td>8 kHz</td><td>Shannon, coût ÷ 11</td></tr>
+<tr><td>N, H</td><td>1024, N/2</td><td>résolution fréquentielle</td></tr>
+<tr><td>(d<sub>k</sub>, d<sub>m</sub>)</td><td>(3, 2)</td><td>balayage</td></tr>
+<tr><td>ρ</td><td>30 pics/s (5 par bande)</td><td>compromis (énoncé : 25 à 35)</td></tr>
+<tr><td>F, Δk<sub>max</sub>, Δm</td><td>10, 60, [2 ; 31]</td><td>énoncé, non optimisés</td></tr>
+<tr><td>γ<sub>f</sub></td><td>2</td><td>compromis mémoire/robustesse</td></tr>
+<tr><td>largeur δ</td><td>2 cases</td><td>tolérance d'une trame</td></tr>
+<tr><td>α, marge</td><td>0,01 ; +3</td><td>énoncé ; arbitraire</td></tr>
+</table>
+</div>
+
+
+<footer><p>&copy; 2026 Titouan Fourneau</p></footer>
+</body>
+</html>

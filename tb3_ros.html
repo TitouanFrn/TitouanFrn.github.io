@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3. Service, action et trajectoires — TurtleBot3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a href="turtlebot3.html" class="back-link">&larr; Retour au projet TurtleBot3</a>
+
+<header>
+<h1>3. Service, action et trajectoires</h1>
+<p>Un service sécurisé, une action avec feedback et un gestionnaire de trajectoires.</p>
+</header>
+
+<div class="section">
+<h2>Pourquoi trois mécanismes</h2>
+<p>Pour communiquer de façon claire et sûre avec le robot, trois mécanismes de ROS sont utilisés, car ils ne servent pas à la même chose :</p><table>
+<tr><th>Mécanisme</th><th>Usage dans le projet</th></tr>
+<tr><td>Topic</td><td><code>/cmd_vel</code>, <code>/odom</code>, <code>/scan</code></td></tr>
+<tr><td>Service</td><td>changer de mode (rapide et ponctuel)</td></tr>
+<tr><td>Action</td><td>aller vers une position (long, avec suivi)</td></tr>
+</table>
+<p>Les fichiers <code>srv/set_behavior.srv</code> et <code>action/Move.action</code> sont déclarés dans le <code>CMakeLists.txt</code>. La compilation se fait en deux temps : un premier <code>catkin_make</code> génère les messages, un second construit les nœuds qui les utilisent.</p></div>
+
+<div class="section">
+<h2>Le service /set_behavior</h2>
+<p>Il change le comportement du robot à tout moment : <strong>manuel</strong>, <strong>auto_standard</strong> (0,15 m/s max) ou <strong>auto_turbo</strong> (0,22 m/s, limite du burger). Il permet aussi de choisir la politique d'évitement (<code>arret</code> ou <code>contournement</code>).</p><pre><code>string behavior
+int8 mode
+---
+bool success
+int8 current_mode
+string message</code></pre>
+<p>Le service est <strong>sécurisé</strong> : le passage en turbo est refusé si la batterie est inférieure à 20 % ou si un obstacle est à moins de 0,5 m devant le robot. La réponse contient alors <code>success: False</code> et un message qui explique le refus.</p><pre><code>if (mode == MODE_AUTO_TURBO) {
+  if (battery_level < 20.0)             { res.message = "Refuse : batterie inferieure a 20 %"; return true; }
+  if (obstacle_front < OBSTACLE_TURBO_DIST) { res.message = "Refuse : obstacle trop proche"; return true; }
+}</code></pre>
+<div class="note"><strong>Bug corrigé :</strong> dans la première version, le champ <code>mode</code> était testé d'abord. Comme il vaut 0 par défaut, un appel avec seulement <code>behavior: auto_turbo</code> faisait passer le robot en manuel. Maintenant, <code>behavior</code> est testé en premier et <code>mode</code> n'est utilisé que s'il est vide.</div>
+<p><strong>Batterie :</strong> le niveau réel du robot n'a pas pu être lu. Le contrôleur utilise un niveau <em>simulé</em>, qui baisse de 2 % par mètre parcouru, pour le refus du turbo et le feedback de l'action.</p></div>
+
+<div class="section">
+<h2>L'action Move</h2>
+<p>Pour les déplacements longs, le client envoie un objectif, reçoit des retours réguliers pendant le trajet et obtient un résultat à la fin. Le fichier de départ ne contenait qu'une position ; il a été remplacé par une version adaptée à la navigation dans le plan :</p><pre><code>float32 x
+float32 y
+---
+bool reached
+float32 distance_totale
+float32 temps_ecoule
+---
+float32 x_actuel
+float32 y_actuel
+float32 vitesse
+float32 distance_restante
+float32 batterie</code></pre>
+<p>Le mécanisme a d'abord été testé avec le client et le serveur d'exemple fournis (un compteur de 1 à 10).</p></div>
+
+<div class="section">
+<h2>Serveur d'action dans le contrôleur</h2>
+<p>Le serveur <code>move_action</code> fixe la cible, remet à zéro les drapeaux et les intégrales des PID, puis boucle en publiant le feedback. C'est la boucle principale (15 Hz) qui pilote vraiment le robot ; la fonction <code>execute</code> tourne dans un autre thread et <strong>surveille seulement</strong>.</p>
+<ul>
+<li><strong>Feedback :</strong> position, vitesse (odométrie), distance restante et batterie.</li>
+<li><strong>Résultat :</strong> distance totale parcourue (somme des petits déplacements) et temps écoulé.</li>
+<li><strong>Annulation :</strong> le robot s'arrête et l'action renvoie <code>PREEMPTED</code>. Il faut mettre <code>target_reached</code> à vrai avant l'arrêt, sinon <code>move()</code> continue de viser l'ancienne cible et le robot repart.</li>
+<li><strong>Passage en manuel :</strong> l'objectif est abandonné (<code>setAborted</code>) : le clavier et l'action ne commandent jamais le robot en même temps.</li>
+</ul></div>
+
+<div class="section">
+<h2>Gestion des trajectoires avec client_action</h2>
+<p><code>client_action</code> est le gestionnaire de mission. Il s'abonne à <code>/consigne_trajectoire</code> (type <code>nav_msgs/Path</code>), convertit les points dans le repère <code>odom</code> avec TF si besoin, <strong>simplifie</strong> la trajectoire, puis envoie les points un par un à l'action. Quand un point est atteint, il le retire de la file et envoie le suivant, jusqu'à ce que la file soit vide.</p><pre><code>void doneCb(const SimpleClientGoalState &s, const MoveResultConstPtr &result) {
+  if (s == SimpleClientGoalState::SUCCEEDED) {
+    distance_mission += result->distance_totale;
+    temps_mission += result->temps_ecoule;
+    points_atteints++;
+    trajectoire.erase(trajectoire.begin());   // point suivant
+    point_termine = true;
+  } else {
+    trajectoire.clear();                      // mission abandonnée
+    mission_en_cours = false;
+  }
+}</code></pre>
+<p>Si une mission est déjà en cours, une nouvelle trajectoire est ignorée.</p></div>
+
+<div class="section">
+<h2>Arrêt devant un obstacle</h2>
+<p>Le contrôleur ne lit pas <code>/scan</code> lui-même : <code>detector</code> publie sur <code>/obstacle_front</code> la distance minimale du secteur avant. Un seul traitement du lidar sert donc à l'affichage et à la sécurité. En mode autonome avec la politique <code>arret</code>, le robot s'arrête à moins de 0,3 m. Cet arrêt est <strong>temporaire</strong> : l'objectif reste actif et le robot repart dès que l'obstacle a disparu.</p>
+<div class="note">Si <code>detector</code> n'est pas lancé, <code>obstacle_front</code> reste à 10 m et le robot ne s'arrête jamais : il faut lancer les deux nœuds.</div></div>
+
+<div class="section">
+<h2>Tests et résultats</h2>
+<p>On lance Gazebo, puis le contrôleur, <code>detector</code>, <code>client_action</code>, et enfin <code>rostopic echo /move_action/result</code> avant d'envoyer une trajectoire :</p><pre><code>rostopic pub -1 /consigne_trajectoire nav_msgs/Path "{poses: [
+  {pose: {position: {x: -1.0, y: -0.5}}},
+  {pose: {position: {x:  0.0, y: -0.5}}}]}"</code></pre>
+<p>Le robot atteint les points les uns après les autres, que la trajectoire vienne de <code>rostopic pub</code> ou d'un pilotage au clavier. Cas testés : trajectoire de plusieurs points, passage en turbo en cours de route, abandon par passage en manuel, annulation d'un objectif, refus du turbo et arrêt devant un obstacle (une boîte ajoutée dans Gazebo). À l'arrivée, le résultat publie <code>status: 3</code> (SUCCEEDED) et <code>reached: True</code>.</p></div>
+
+
+<footer><p>&copy; 2026 Titouan Fourneau</p></footer>
+</body>
+</html>

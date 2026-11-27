@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1. Théorie : prétraitement et spectrogramme — Reconnaissance musicale</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a href="signal_audio.html" class="back-link">&larr; Retour au projet Reconnaissance musicale</a>
+
+<header>
+<h1>1. Théorie : prétraitement et spectrogramme</h1>
+<p>Modèle du canal, choix de Fe, compromis temps-fréquence et invariances.</p>
+</header>
+
+<div class="section">
+<h2>Modèle du canal</h2>
+<p>Entre le fichier d'origine x(t) et l'extrait capté y(t), le canal est modélisé par :</p>
+<div class="math-block"><p>y(t) = α · (h ∗ x)(t − t<sub>0</sub>) + b(t)</p></div>
+<p>où α est un gain inconnu, h la réponse impulsionnelle haut-parleur → salle → micro, t<sub>0</sub> le décalage inconnu et b un bruit additif (blanc ou brouhaha). Le codage MP3, qui supprime les composantes masquées, s'y ajoute.</p></div>
+
+<div class="section">
+<h2>Prétraitement : pourquoi Fe = 8 kHz</h2>
+<p>Les fichiers FMA sont en stéréo à 44,1 kHz. Ils sont passés en mono (moyenne des deux voies) puis à <strong>8 kHz</strong> avec <code>resample</code>. D'après Shannon, on représente sans ambiguïté la bande [0 ; 4 kHz], qui contient les fondamentales de presque tous les instruments et de la voix, ainsi que leurs premiers harmoniques. Ce qui est perdu (brillance, cymbales) est acceptable :</p>
+<ul>
+<li>ces fréquences sont les premières détruites par l'air, les petits haut-parleurs et micros, et le MP3 à bas débit ;</li>
+<li>on divise le nombre d'échantillons par environ 11, donc le coût de l'analyse ;</li>
+<li><code>resample</code> inclut le filtre anti-repliement : une décimation directe replierait le contenu au-dessus de 4 kHz dans la bande utile, avec de faux pics différents dans la référence et dans la requête.</li>
+</ul></div>
+
+<div class="section">
+<h2>Spectrogramme et compromis temps-fréquence</h2>
+<p>Le spectrogramme utilise une fenêtre de Hann de longueur N, une avance H = N/2 : S<sub>dB</sub>[m, k] = 10 log<sub>10</sub>(|X[m, k]|² + ε). Le produit résolution en fréquence × durée de fenêtre est constant : <strong>gagner en précision fréquentielle fait perdre en précision temporelle</strong>.</p><table>
+<tr><th>N</th><th>Fenêtre (ms)</th><th>Pas (ms)</th><th>Δf (Hz)</th><th>Trames/s</th></tr>
+<tr><td>256</td><td>32</td><td>16</td><td>40,63</td><td>62,50</td></tr>
+<tr><td>512</td><td>64</td><td>32</td><td>20,31</td><td>31,25</td></tr>
+<tr><td><strong>1024</strong></td><td><strong>128</strong></td><td><strong>64</strong></td><td><strong>10,16</strong></td><td><strong>15,63</strong></td></tr>
+<tr><td>2048</td><td>256</td><td>128</td><td>5,08</td><td>7,81</td></tr>
+</table>
+<p>On retient <strong>N = 1024</strong> : deux demi-tons sont séparés d'un facteur 2<sup>1/12</sup> ≈ 1,06, et avec N = 1024 on les sépare dès environ 190 Hz, donc sur tout le registre mélodique, avec un pas de 64 ms. N = 256 ou 512 fait tomber deux notes voisines dans le même canal, et N = 2048 brouille les attaques.</p></div>
+
+<div class="section">
+<h2>Deux propriétés fondamentales</h2>
+<ol class="steps">
+<li><strong>Translation temporelle.</strong> Si y[n] = x[n − m<sub>0</sub>H], alors S<sub>y</sub>[m, k] = S<sub>x</sub>[m − m<sub>0</sub>, k]. La relation n'est exacte que si le décalage est un multiple entier de H ; sinon certains pics migrent d'une trame.</li>
+<li><strong>Filtrage.</strong> Pour y = α(h ∗ x) avec h court devant N : S<sub>y,dB</sub>[m, k] ≈ S<sub>x,dB</sub>[m, k] + g(k). Le gain et le filtrage se réduisent à un décalage vertical qui ne dépend que de la fréquence, pas de la trame. Une décision qui compare des valeurs voisines en fréquence y est insensible, alors qu'un seuil absolu en dB serait détruit par α.</li>
+</ol><div class="img-container"><img src="signal/filtrage.jpg" alt="Différence de spectrogrammes sur 6 trames et gabarit du filtre" loading="lazy"><p class="desc">Vérification (<code>verif_filtrage</code>) avec un passe-bande Butterworth d'ordre 4 (300 à 3400 Hz) : les courbes se superposent au gabarit. Entre 500 et 3000 Hz, l'écart-type entre trames est de 0,11 dB.</p></div>
+<p>Sous 100 Hz, l'écart médian monte à 4,44 dB ; l'hypothèse est la fuite spectrale de la fenêtre et la réponse longue du filtre près de sa coupure, mais ces deux causes n'ont pas été testées séparément.</p></div>
+
+<div class="section">
+<h2>Pourquoi des maxima locaux</h2>
+<p>Si y = αx, alors S<sub>y</sub> = α²S<sub>x</sub> et l'ordre des valeurs ne change pas : la <strong>position des maxima est invariante au volume</strong>. Un pic survit au filtrage tant que la variation de g sur son voisinage reste inférieure à son avance sur ses voisins. On ne garde donc que les positions (m, k), jamais les amplitudes.</p></div>
+
+
+<footer><p>&copy; 2026 Titouan Fourneau</p></footer>
+</body>
+</html>

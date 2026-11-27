@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reconnaissance musicale par empreintes audio — Reconnaissance musicale</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a href="index.html" class="back-link">&larr; Retour à l'accueil du portfolio</a>
+
+<header>
+<h1>Reconnaissance musicale par empreintes audio</h1>
+<p>Identification de morceaux à la Shazam, conçue et évaluée sous MATLAB.</p>
+</header>
+
+<div class="section">
+<h2>Présentation du projet</h2>
+<p>Le but est d'<strong>identifier un morceau à partir d'un extrait de 3 à 10 secondes</strong>, bruité et capté à un instant inconnu, comme le fait Shazam. Le système suit l'article de Wang (2003) et a été réalisé sous MATLAB pour l'unité OBL-4101 (traitement du signal) de l'ESIEE Paris.</p>
+<p>L'empreinte doit être à la fois <strong>robuste</strong> aux dégradations et assez <strong>spécifique</strong> pour ne pas confondre deux morceaux : ces deux exigences vont en sens inverse.</p></div>
+
+<div class="section">
+<h2>Résultats en un coup d'œil</h2>
+<p>Sur une base de 100 morceaux de FMA small, avec un seuil calibré sur des requêtes négatives :</p><table>
+<tr><th>Condition</th><th>Résultat</th></tr>
+<tr><td>Extrait de 5 s, bruit blanc à 10 dB</td><td>TBD = 100 %, TFD = 0 %</td></tr>
+<tr><td>Bruit blanc à 0 dB (5 s)</td><td>TBD = 90 %</td></tr>
+<tr><td>Brouhaha à 0 dB (5 s)</td><td>TBD = 77 %</td></tr>
+<tr><td>MP3 jusqu'à 32 kbit/s</td><td>TBD = 100 %</td></tr>
+<tr><td>Temps d'identification</td><td>≈ 5,5 ms par requête, quasi indépendant de la taille de la base</td></tr>
+</table>
+<p>Le <strong>TBD</strong> est le taux de bonne détection et le <strong>TFD</strong> le taux de fausses détections.</p></div>
+
+<div class="section">
+<h2>Comment ça marche</h2>
+<p>Deux phases partagent la même chaîne d'extraction :</p>
+<ol class="steps">
+<li><strong>Prétraitement :</strong> mono, rééchantillonnage à 8 kHz.</li>
+<li><strong>Spectrogramme</strong> en dB (fenêtre de Hann, N = 1024).</li>
+<li><strong>Constellation :</strong> maxima locaux, environ 30 pics par seconde répartis en 6 bandes de fréquences.</li>
+<li><strong>Paires de pics :</strong> chaque pic ancre est associé à 10 cibles ; la clé ne dépend que des deux fréquences et de l'intervalle de temps.</li>
+<li><strong>Index inversé</strong> (hors ligne) : chaque clé est rangée avec l'identifiant du morceau et l'instant de l'ancre.</li>
+<li><strong>Identification</strong> (en ligne) : pour chaque morceau candidat, on construit l'histogramme des décalages δ ; un vrai morceau montre un pic net, qu'on compare à un seuil.</li>
+</ol></div>
+
+<div class="section">
+<h2>Pages du projet</h2>
+<div class="scenario-card">
+<a href="signal_theorie.html">1. Théorie : prétraitement et spectrogramme</a>
+<p class="desc">Modèle du canal, choix de Fe = 8 kHz, compromis temps-fréquence et propriétés d'invariance.</p>
+</div>
+<div class="scenario-card">
+<a href="signal_conception.html">2. Conception : pics, paires, index et décision</a>
+<p class="desc">Constellation, voisinage et densité, clés de paires, index inversé et seuil de décision.</p>
+</div>
+<div class="scenario-card">
+<a href="signal_resultats.html">3. Résultats et analyse des échecs</a>
+<p class="desc">Robustesse au bruit, au MP3 et à d'autres dégradations, théorie contre mesure, démo au micro et échecs par genre.</p>
+</div>
+</div>
+
+<div class="section">
+<h2>Code MATLAB</h2>
+<p>Le code est commenté et téléchargeable. Il nécessite le Signal Processing Toolbox et l'Image Processing Toolbox, et <code>ffmpeg</code> pour les dégradations MP3. Le corpus FMA n'est pas fourni.</p>
+<table>
+<tr><th>Fichier</th><th>Rôle</th></tr>
+<tr><td><a href="signal/code/parametres_defaut.m" download>parametres_defaut.m</a></td><td>Paramètres communs à tout le projet</td></tr>
+<tr><td><a href="signal/code/pretraitement_audio.m" download>pretraitement_audio.m</a></td><td>Lecture, passage en mono, rééchantillonnage à 8 kHz</td></tr>
+<tr><td><a href="signal/code/calculer_spectrogramme.m" download>calculer_spectrogramme.m</a></td><td>Spectrogramme en dB (Hann, N = 1024, H = N/2)</td></tr>
+<tr><td><a href="signal/code/extraire_constellation.m" download>extraire_constellation.m</a></td><td>Maxima locaux, seuil par bande, quota de pics</td></tr>
+<tr><td><a href="signal/code/extraire_paires.m" download>extraire_paires.m</a></td><td>Paires ancre/cible et clés entières</td></tr>
+<tr><td><a href="signal/code/empreinte_audio.m" download>empreinte_audio.m</a></td><td>Chaîne commune indexation / requête</td></tr>
+<tr><td><a href="signal/code/construire_index.m" download>construire_index.m</a></td><td>Index inversé trié par clé</td></tr>
+<tr><td><a href="signal/code/identifier_requete.m" download>identifier_requete.m</a></td><td>Votes sur δ, score et décision</td></tr>
+<tr><td><a href="signal/code/choisir_seuil.m" download>choisir_seuil.m</a></td><td>Seuil calibré sur des requêtes négatives</td></tr>
+<tr><td><a href="signal/code/seuil_poisson.m" download>seuil_poisson.m</a></td><td>Seuil théorique (loi de Poisson)</td></tr>
+<tr><td><a href="signal/code/evaluation.m" download>evaluation.m</a></td><td>Évaluation complète : TBD, TFD, RSB, MP3, coût</td></tr>
+<tr><td><a href="signal/code/degradations.m" download>degradations.m</a></td><td>Brouhaha, passe-bande, réverbération, chaîne combinée</td></tr>
+<tr><td><a href="signal/code/analyse_echecs.m" download>analyse_echecs.m</a></td><td>Analyse des échecs par morceau et par genre</td></tr>
+<tr><td><a href="signal/code/theorie_vs_mesure.m" download>theorie_vs_mesure.m</a></td><td>Score prévu contre score mesuré</td></tr>
+<tr><td><a href="signal/code/demo_constellation.m" download>demo_constellation.m</a></td><td>Démonstration : spectrogramme et constellation</td></tr>
+<tr><td><a href="signal/code/README.md" download>README.md</a></td><td>Prérequis et ordre d'exécution des scripts</td></tr>
+</table>
+<p>Ordre des scripts : <code>demo_constellation</code>, <code>verif_filtrage</code>, <code>balayage_q3</code>, <code>mesures_paires</code>, <code>test_jouet</code>, <code>evaluation</code>, <code>degradations</code>, <code>analyse_echecs</code>, <code>theorie_vs_mesure</code>, <code>demo_micro</code> (voir le <a href="signal/code/README.md">README</a> pour les prérequis).</p></div>
+
+<div class="section">
+<h2>Limites</h2>
+<ul>
+<li>Le TFD nul ne vaut que pour la configuration de référence : on a une fausse détection sur 100 en configuration difficile.</li>
+<li>Les dégradations sont simulées, sauf deux essais au micro.</li>
+<li>Le TBD n'a pas été mesuré en dessous de 0 dB.</li>
+<li>Plusieurs paramètres ne sont pas optimisés, et la base ne compte que 100 morceaux.</li>
+</ul></div>
+
+
+<footer><p>&copy; 2026 Titouan Fourneau</p></footer>
+</body>
+</html>

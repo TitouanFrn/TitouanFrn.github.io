@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3. Résultats et analyse des échecs — Reconnaissance musicale</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a href="signal_audio.html" class="back-link">&larr; Retour au projet Reconnaissance musicale</a>
+
+<header>
+<h1>3. Résultats et analyse des échecs</h1>
+<p>Robustesse, théorie contre mesure, démonstration au micro et échecs par genre.</p>
+</header>
+
+<div class="section">
+<h2>Protocole</h2>
+<p>La base compte 100 morceaux de FMA small. Les requêtes positives sont 100 extraits de durée T<sub>q</sub> pris à un instant aléatoire ; les requêtes négatives sont 200 extraits de morceaux absents (100 pour calibrer le seuil, 100 pour tester). Les intervalles de confiance sont des Clopper–Pearson à 95 %, et les graines aléatoires sont fixées. Sur 100 requêtes, un écart de 1 à 2 points n'est pas significatif.</p></div>
+
+<div class="section">
+<h2>Test sur 3 morceaux</h2>
+<p>Pour valider la chaîne, on indexe 3 morceaux et on interroge avec un extrait de 4 s du premier, bruité à 10 dB. Le morceau 1 est identifié avec un score de 138 pour 462 clés communes : seules les clés <strong>cohérentes dans le temps</strong> votent dans la même case, d'où l'intérêt de compter celles-là plutôt que les clés communes. Le décalage estimé est de 3,14 s pour 3,15 s réel. Un morceau absent obtient au mieux 6, avec des δ dispersés.</p><div class="img-container"><img src="signal/histo-delta.jpg" alt="Histogrammes des δ pour un bon morceau et un morceau absent" loading="lazy"><p class="desc">Histogrammes des δ : un pic net pour le bon morceau (score 138), des votes dispersés pour un morceau absent (score 6).</p></div>
+</div>
+
+<div class="section">
+<h2>Histogrammes et seuil</h2>
+<p>Pour T<sub>q</sub> = 5 s et 10 dB, le score maximal des négatives est 36 et le score minimal des positives 46 : les deux populations sont séparées. Le seuil théorique (4) accepte toutes les négatives, alors que le seuil calibré (39) donne <strong>TBD 100 % et TFD 0/100</strong>. En configuration difficile (T<sub>q</sub> = 3 s, 0 dB), le seuil calibré (34) donne TBD 78 % et 1 fausse détection sur 100.</p><div class="img-container"><img src="signal/histo-scores.jpg" alt="Histogrammes des scores positifs et négatifs" loading="lazy"><p class="desc">Scores des requêtes positives (bleu) et négatives (orange) : séparés à 10 dB, qui se chevauchent un peu à 0 dB.</p></div>
+</div>
+
+<div class="section">
+<h2>Robustesse au bruit blanc et au MP3</h2>
+<p>Le TBD augmente avec T<sub>q</sub> : un extrait plus long contient plus de paires, donc le pic de l'histogramme s'élève au-dessus du seuil, alors que le seuil monte lentement.</p><table>
+<tr><th>T<sub>q</sub></th><th>Seuil</th><th>20 dB</th><th>15 dB</th><th>10 dB</th><th>5 dB</th><th>0 dB</th></tr>
+<tr><td>3 s</td><td>34</td><td>100</td><td>100</td><td>99</td><td>94</td><td>78</td></tr>
+<tr><td>5 s</td><td>39</td><td>100</td><td>100</td><td>100</td><td>96</td><td>90</td></tr>
+<tr><td>10 s</td><td>48</td><td>100</td><td>100</td><td>100</td><td>99</td><td>97</td></tr>
+</table>
+<div class="img-container"><img src="signal/tbd-rsb.jpg" alt="TBD en fonction du RSB" loading="lazy"><p class="desc">TBD (%) en fonction du rapport signal sur bruit, pour trois durées d'extrait.</p></div>
+<p><strong>MP3 :</strong> le TBD reste à 100 % pour tous les débits testés, jusqu'à 32 kbit/s. Le MP3 supprime surtout les composantes de faible niveau et les aigus, alors que le système retient des maxima locaux de forte énergie entre 200 et 4000 Hz.</p></div>
+
+<div class="section">
+<h2>Autres dégradations</h2>
+<p>Ces dégradations sont <em>simulées</em> (T<sub>q</sub> = 5 s, seuil 39). Le brouhaha est la somme de 6 segments d'autres morceaux ; la réverbération utilise une réponse impulsionnelle synthétique.</p><table>
+<tr><th>Dégradation</th><th>TBD (%)</th></tr>
+<tr><td>bruit blanc 10 dB</td><td>100</td></tr>
+<tr><td>bruit blanc 0 dB</td><td>88</td></tr>
+<tr><td>brouhaha 10 dB</td><td>99</td></tr>
+<tr><td>brouhaha 5 dB</td><td>95</td></tr>
+<tr><td>brouhaha 0 dB</td><td>77</td></tr>
+<tr><td>passe-bande 300 à 3400 Hz</td><td>100</td></tr>
+<tr><td>réverbération T60 = 0,3 s</td><td>100</td></tr>
+<tr><td>réverbération T60 = 1 s</td><td>100</td></tr>
+<tr><td>chaîne combinée</td><td>97</td></tr>
+</table>
+<div class="img-container"><img src="signal/degradations.jpg" alt="TBD par type de dégradation" loading="lazy"><p class="desc">TBD par type de dégradation, avec intervalles de confiance à 95 %.</p></div>
+<p>Le brouhaha est plus gênant que le bruit blanc à RSB égal (77 % contre 88 % à 0 dB) : il contient de vrais pics musicaux qui créent des clés valides pour d'autres morceaux.</p></div>
+
+<div class="section">
+<h2>Coût mémoire et temps</h2>
+<p>Avec 10 puis 100 morceaux, l'index passe de 8,2 à 13,4 Mo. Le temps d'identification est de 5,3 à 5,7 ms par requête (hors extraction des pics), soit environ +7 % pour un index 10 fois plus gros : le coût est <strong>quasi indépendant de la taille de la base</strong>, parce que seules les listes des clés de la requête sont lues.</p><div class="img-container"><img src="signal/index.jpg" alt="Taille de l'index et temps de recherche" loading="lazy"><p class="desc">Taille de l'index et temps de recherche en fonction du nombre de morceaux.</p></div>
+</div>
+
+<div class="section">
+<h2>Théorie contre mesure</h2>
+<p>Pour 40 morceaux, on compare le score prévu par le modèle au score mesuré (médiane) pour chaque RSB :</p><table>
+<tr><th>RSB (dB)</th><th>∞</th><th>20</th><th>10</th><th>5</th><th>0</th><th>−5</th><th>−10</th><th>−20</th></tr>
+<tr><td>Score mesuré</td><td>426</td><td>346</td><td>261</td><td>192</td><td>110</td><td>56</td><td>22</td><td>7</td></tr>
+</table>
+<div class="img-container"><img src="signal/theorie-mesure.jpg" alt="Scores prévus et mesurés en fonction du RSB" loading="lazy"><p class="desc">Scores prévus et mesurés en fonction du RSB (<code>theorie_vs_mesure</code>).</p></div>
+<p>À RSB infini, le score vaut 426 sur 1089 paires : <strong>61 % des paires sont perdues sans aucun bruit</strong>. L'hypothèse est le décalage non multiple de H (les pics migrent d'une trame), mais le test qui l'isolerait n'a pas été fait. Le RSB critique, où le score passe sous le seuil, est de −5,5 dB (mesuré) contre −7,0 à −8,9 dB selon le modèle.</p></div>
+
+<div class="section">
+<h2>Démonstration au micro</h2>
+<p>Deux extraits de 8 s ont été enregistrés au micro à deux distances. Le morceau 001649 est reconnu de près (score 92) et le morceau 001702 de loin, à environ 2 m (score 141). Ce sont deux morceaux différents, donc les scores ne sont pas comparables, et il n'y a que deux essais.</p><div class="img-container"><img src="signal/micro-proche.jpg" alt="Enregistrement proche" loading="lazy"><p class="desc">Enregistrement proche (morceau 001649, score 92).</p></div>
+<div class="img-container"><img src="signal/micro-loin.jpg" alt="Enregistrement lointain" loading="lazy"><p class="desc">Enregistrement lointain (morceau 001702, score 141).</p></div>
+</div>
+
+<div class="section">
+<h2>Analyse des échecs</h2>
+<p>En condition difficile (T<sub>q</sub> = 3 s, 0 dB), avec 10 requêtes par morceau : <strong>229 échecs sur 1000 requêtes</strong>, tous de type « inconnu » (jamais un mauvais morceau). 58 morceaux sur 100 ont au moins un échec. Les corrélations avec le signal sont faibles (de −0,31 à +0,35) : les morceaux dont le niveau varie beaucoup échouent un peu plus, et ceux qui ont peu de maxima aussi. Ce ne sont que des hypothèses, non testées.</p><table>
+<tr><th>Genre</th><th>Taux d'échec</th><th>Morceaux</th></tr>
+<tr><td>Experimental</td><td>35,8 %</td><td>19</td></tr>
+<tr><td>Hip-Hop</td><td>32,3 %</td><td>13</td></tr>
+<tr><td>Folk</td><td>24,4 %</td><td>25</td></tr>
+<tr><td>Instrumental</td><td>24,3 %</td><td>7</td></tr>
+<tr><td>Rock</td><td>15,4 %</td><td>13</td></tr>
+<tr><td>International</td><td>10,9 %</td><td>11</td></tr>
+<tr><td>Electronic</td><td>7,5 %</td><td>4</td></tr>
+<tr><td>Pop</td><td>7,5 %</td><td>8</td></tr>
+</table>
+<div class="img-container"><img src="signal/genres.jpg" alt="Taux d'échec par genre" loading="lazy"><p class="desc">Taux d'échec par genre (condition difficile).</p></div>
+<p>Les intervalles de confiance sont calculés comme si les 10 requêtes d'un même morceau étaient indépendantes, ce qui n'est pas le cas : les intervalles réels sont plus larges, et seuls les extrêmes (Experimental et Hip-Hop contre Rock, International, Electronic et Pop) sont nettement séparés. Une interprétation possible est que le rap et l'expérimental ont des maxima moins stables que la pop et l'électronique (notes tenues).</p></div>
+
+
+<footer><p>&copy; 2026 Titouan Fourneau</p></footer>
+</body>
+</html>

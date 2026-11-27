@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3. Kit mains-libres Bluetooth — Rhapsody</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a href="rhapsody.html" class="back-link">&larr; Retour au projet Rhapsody</a>
+
+<header>
+<h1>3. Kit mains-libres Bluetooth</h1>
+<p>Jumelage par code, connexion automatique, messages et appels.</p>
+</header>
+
+<div class="section">
+<h2>Le principe</h2>
+<p>Le véhicule est équipé d'un système audio Bluetooth qui permet d'utiliser un téléphone en mains-libres. Un seul statechart, <strong>Interface téléphone</strong>, gère le jumelage, la connexion, les messages et les appels.</p><div class="img-container"><img src="rhapsody/bluetooth.jpg" alt="Statechart de l'interface téléphone" loading="lazy"><p class="desc">Interface téléphone : jumelage, connexion, messages et appels.</p></div>
+</div>
+
+<div class="section">
+<h2>Jumelage du téléphone</h2>
+<p>Le jumelage exige que le contact soit mis et le moteur à l'arrêt : c'est la position <em>Main Libre</em> de la clé.</p>
+<ol class="steps">
+<li><strong>Démarrage :</strong> l'état <em>rien</em> passe à <em>Init_bluethoot</em> quand la clé est sur Main Libre (<code>cle==2</code>) et que le Bluetooth du téléphone est activé. L'écran affiche « Kit Bluetooth Vehicule ».</li>
+<li><strong>Saisie du code :</strong> le téléphone demande un code à quatre chiffres. Chaque appui sur le clavier est pris en compte par les états <em>premier_appuie</em> à <em>quatrieme_appuie</em> : le premier chiffre est multiplié par 1000, le deuxième par 100, le troisième par 10 et le dernier par 1.</li>
+<li><strong>Validation :</strong> le bouton OK compare le code saisi au code attendu (<code>code_initial = 1234</code>).</li>
+</ol>
+<ul>
+<li>code correct : état <em>code_correct</em>, message de confirmation et voyant <code>jumele</code> allumé ;</li>
+<li>code incorrect : l'écran affiche « False » et, après une seconde, le code est remis à zéro pour permettre une nouvelle saisie.</li>
+</ul></div>
+
+<div class="section">
+<h2>Connexion d'un téléphone jumelé</h2>
+<p>À chaque entrée dans le véhicule, une fois le contact mis (<code>cle==1</code>) et si le téléphone est jumelé, la <strong>connexion est automatique</strong> : le témoin <code>tel_connecte</code> s'allume et le téléphone redirige toute communication vers le système audio. Quand le contact est coupé, le témoin s'éteint.</p></div>
+
+<div class="section">
+<h2>Messages et appels</h2>
+<p>Une fois connecté, le statechart passe dans l'état <em>msg</em>, dont l'état initial est <em>Repos</em> :</p>
+<ul>
+<li><strong>Message :</strong> l'événement <code>ev_msg</code> (bouton d'action extérieure) allume le témoin de SMS non lus.</li>
+<li><strong>Appel entrant :</strong> <code>ev_appel</code> passe dans l'état <em>Sonnerie</em> et lance la sonnerie en boucle (fichier <code>sonnerie.wav</code> lu par <code>PlaySound</code>).</li>
+<li><strong>Acceptation :</strong> la commande « ok » au volant (<code>ev_okappel</code>) arrête la sonnerie et passe dans <em>appel_en_cours</em> ; la source audio en cours d'écoute est alors coupée.</li>
+<li><strong>Refus ou raccrochage :</strong> la commande « annuler » arrête la sonnerie ou la conversation, rétablit la source audio et retourne à <em>Repos</em>. Accepter ou refuser un appel remet aussi le témoin de SMS non lus à faux.</li>
+</ul></div>
+
+<div class="section">
+<h2>Affichages</h2>
+<p>Dès que le téléphone est connecté, le tableau de bord affiche trois informations : le témoin de téléphone connecté, la charge restante de la batterie du téléphone (rechargeable par <code>ev_recharge_tel</code>) et le témoin de SMS non lus.</p></div>
+
+
+<footer><p>&copy; 2026 Titouan Fourneau</p></footer>
+</body>
+</html>

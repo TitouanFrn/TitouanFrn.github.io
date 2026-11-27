@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1. Modélisation et simulation du véhicule — Rhapsody</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a href="rhapsody.html" class="back-link">&larr; Retour au projet Rhapsody</a>
+
+<header>
+<h1>1. Modélisation et simulation du véhicule</h1>
+<p>Tableau de bord, clé de contact, déplacement, pédales et énergie.</p>
+</header>
+
+<div class="section">
+<h2>Interface et environnement</h2>
+<p>L'interface est organisée en blocs fonctionnels :</p>
+<ul>
+<li><strong>Environnement :</strong> un curseur <code>alpha</code> (−20° à +20°) simule le dénivelé de la route, et <code>distance_vehicule_ext</code> (0 à 100) la distance au véhicule qui précède, nécessaire au régulateur adaptatif.</li>
+<li><strong>Véhicule :</strong> la clé de contact <code>cle</code> (On, Off, Main Libre), le compteur de vitesse, la distance parcourue et les voyants.</li>
+<li><strong>Pédales :</strong> deux curseurs <code>accelPedal</code> et <code>brakePedal</code>, de 0 à 10.</li>
+<li><strong>Énergie :</strong> jauge de carburant et niveau de batterie, avec alerte et bouton de recharge.</li>
+<li><strong>Régulateur/limiteur :</strong> boutons + / -, bouton On/Off, sélecteur de mode, pause, voyants, distance de sécurité (25, 50 ou 75) et vitesse limite.</li>
+<li><strong>Action extérieure et téléphone :</strong> boutons simulant un message ou un appel, écran, clavier numérique, interrupteur Bluetooth et batterie du téléphone.</li>
+</ul></div>
+
+<div class="section">
+<h2>Alimentation : la clé de contact</h2>
+<p>Le statechart <strong>Alimentation</strong> gère l'état global du véhicule. La voiture démarre éteinte (<em>Off_demm</em>) : il est impossible d'accélérer. Deux cas sont alors possibles :</p>
+<ul>
+<li><strong>mode mains-libres :</strong> la clé sur <em>Main Libre</em> (<code>cle==2</code>) permet de jumeler le téléphone sans démarrer le moteur ;</li>
+<li><strong>démarrage :</strong> la clé sur <em>On</em> (<code>cle==1</code>) appelle <code>demarrer()</code>, traverse l'état transitoire <em>demarrage_en_cours</em> puis atteint <em>On_dem</em> : le véhicule peut avancer.</li>
+</ul>
+<p>Couper le contact (<code>cle==0</code>) appelle <code>arreter()</code> et ramène à <em>Off_demm</em>. Hors démarrage, la pédale d'accélération est forcée à zéro.</p><div class="img-container"><img src="rhapsody/alimentation.jpg" alt="Statechart Alimentation" loading="lazy"><p class="desc">Statechart Alimentation : états du véhicule selon la position de la clé.</p></div>
+</div>
+
+<div class="section">
+<h2>Simulation du déplacement</h2>
+<p>Le statechart <strong>Simu_Vitesse_Déplacement</strong> ne contient qu'un état, <em>calcul_vitesse</em>, exécuté toutes les 100 ms : l'opération <code>calcul_vitesse_distance(throttle)</code> met à jour la vitesse et la distance à partir du couple, en tenant compte de l'inertie, des frottements et de l'angle de la route.</p><div class="img-container"><img src="rhapsody/deplacement.jpg" alt="Statechart de simulation du déplacement" loading="lazy"><p class="desc">Calcul périodique de la vitesse (<code>tm(100)</code>).</p></div>
+</div>
+
+<div class="section">
+<h2>Pédales et moteur</h2>
+<p>Le statechart <strong>Gestion_pédales_moteur</strong> transforme les commandes du conducteur en couple moteur, avec deux états :</p>
+<ul>
+<li><strong>acce</strong> : toutes les 100 ms, <code>accelerer(accelPedal)</code> calcule le couple et deux opérations mettent à jour la consommation d'énergie. Cette action n'a lieu que si le régulateur ou le limiteur ne prend pas la main (états <em>Reg_Off</em>, <em>pause</em>, <em>LIM_OFF</em>, <em>LIM_Attente</em> ou <em>LIM_init</em>) ; sinon, c'est lui qui calcule le couple.</li>
+<li><strong>frein</strong> : toutes les 50 ms, <code>freiner(brakePedal)</code>. L'état de départ est <em>frein</em>, le véhicule étant éteint.</li>
+</ul><div class="img-container"><img src="rhapsody/pedales.jpg" alt="Statechart de gestion des pédales" loading="lazy"><p class="desc">Gestion des pédales et du moteur.</p></div>
+<div class="note"><strong>Amélioration suite à l'évaluation.</strong> Notre première version comparait les deux pédales (le frein l'emportait s'il était au moins aussi enfoncé que l'accélérateur), ce qui était une mauvaise interprétation du cahier des charges. Le <strong>frein est maintenant prioritaire dès qu'il est touché</strong> : les gardes des transitions deviennent <code>brakePedal==0</code> pour entrer dans <em>acce</em> et <code>brakePedal&gt;0</code> pour en sortir.</div></div>
+
+<div class="section">
+<h2>Carburant et batteries</h2>
+<p>Le statechart <strong>Gestions carburant/batterie</strong> gère les recharges : <code>ev_recharge_carburant</code> remet la jauge à 100, <code>ev_recharge_energie</code> la batterie du véhicule à 100 et <code>ev_recharge_tel</code> celle du téléphone à 100. Les alertes s'éteignent quand le niveau est revenu à 100.</p><div class="img-container"><img src="rhapsody/carburant.jpg" alt="Statechart de gestion du carburant" loading="lazy"><p class="desc">Recharge du carburant et des batteries.</p></div>
+</div>
+
+
+<footer><p>&copy; 2026 Titouan Fourneau</p></footer>
+</body>
+</html>

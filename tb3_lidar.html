@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2. Perception avec le lidar — TurtleBot3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a href="turtlebot3.html" class="back-link">&larr; Retour au projet TurtleBot3</a>
+
+<header>
+<h1>2. Perception avec le lidar</h1>
+<p>Détection d'obstacles en 8 régions, affichage RViz et filtrage de la carte.</p>
+</header>
+
+<div class="section">
+<h2>Principe</h2>
+<p>Le lidar donne 360 mesures de distance (une par degré) sur le topic <code>/scan</code>. Le nœud <code>detector</code> découpe le tour complet en <strong>8 régions de 45°</strong>. Pour chaque région, il garde la distance du point le plus proche ; sous le seuil de 0,5 m, la région est déclarée <em>dangereuse</em>.</p>
+<ol class="steps"><li>copier les 360 mesures ;</li><li>filtrer les mesures non valides ;</li><li>calculer la distance minimale de chaque région ;</li><li>comparer cette distance au seuil ;</li><li>stocker les résultats et publier les marqueurs pour RViz.</li></ol></div>
+
+<div class="section">
+<h2>Choix d'implémentation</h2>
+<ul>
+<li><strong>Filtrage :</strong> les valeurs infinies, <code>nan</code> ou hors de <code>[range_min, range_max]</code> sont mises à 0, car la fonction fournie <code>get_minimum</code> ignore déjà les valeurs inférieures ou égales à 0.</li>
+<li><strong>Minimum plutôt que moyenne :</strong> un obstacle fin ne touche que quelques mesures et serait caché dans une moyenne.</li>
+<li><strong>Robustesse :</strong> si le scan reçu est trop court, il est ignoré.</li>
+</ul><pre><code>for (int i = 0; i < NBR_REGION; i++) {
+  int debut = i * ANGLE_REGION;
+  int fin   = debut + ANGLE_REGION - 1;
+  min_region_i = get_minimum(data, debut, fin, &indice_min);
+  bool obstacle = (min_region_i <= SEUIL);
+  min_distances.push_back(min_region_i);
+  obstacles.push_back(obstacle);
+}</code></pre>
+</div>
+
+<div class="section">
+<h2>Visualisation dans RViz</h2>
+<p>Pour chaque scan, le nœud publie un <code>MarkerArray</code> sur <code>/lidar_visualization</code> : un <strong>texte par région</strong> (numéro, distance minimale, « OK » ou « DANGER ») placé à 0,8 m du robot, vert si la région est sûre, et une <strong>sphère rouge</strong> sur le point le plus proche des régions dangereuses.</p><div class="img-container"><img src="turtlebot3/gazebo.jpg" alt="Robot et trois cylindres dans Gazebo" loading="lazy"><p class="desc">Robot et trois cylindres dans Gazebo (vue du dessus).</p></div>
+<div class="img-container"><img src="turtlebot3/rviz-sur.jpg" alt="RViz : huit régions sûres" loading="lazy"><p class="desc">Toutes les régions sont sûres : distances minimales de 0,56 m à 1,34 m.</p></div>
+<div class="img-container"><img src="turtlebot3/rviz-danger.jpg" alt="RViz : trois régions en danger" loading="lazy"><p class="desc">Trois régions en danger : R0 à 0,29 m, R6 à 0,23 m et R7 à 0,17 m, avec des sphères rouges.</p></div>
+<p>Quand le robot s'éloigne de l'obstacle, tout redevient vert.</p></div>
+
+<div class="section">
+<h2>Filtrage des murs connus de la carte</h2>
+<p>Quand une carte est disponible sur <code>/map</code>, le détecteur <strong>ignore les points du lidar qui tombent sur un mur connu</strong>. Chaque mesure est transformée dans le repère <code>map</code> avec TF, puis comparée à la grille d'occupation : le point est écarté s'il est sur une case occupée (valeur ≥ 50) ou à moins de 3 cases d'une telle case (environ 15 cm avec des cases de 5 cm).</p><pre><code>bool surUnMur(double px, double py) {
+  double res = carte.info.resolution;
+  int ci = (int)floor((px - carte.info.origin.position.x) / res);
+  int cj = (int)floor((py - carte.info.origin.position.y) / res);
+  for (int dj = -MARGE; dj <= MARGE; dj++)
+    for (int di = -MARGE; di <= MARGE; di++) {
+      /* ... bornes ... */
+      if (carte.data[j * carte.info.width + i] >= 50) return true;
+    }
+  return false;
+}</code></pre>
+<p>Le détecteur publie aussi sur <code>/obstacle_front</code> la distance minimale du secteur avant (±15°), après filtrage. Seuls les obstacles <strong>absents de la carte</strong> (par exemple un obstacle dynamique) peuvent donc arrêter le robot. S'il n'y a pas de carte ou pas de transformation TF, on ne filtre rien, ce qui est plus sûr.</p></div>
+
+
+<footer><p>&copy; 2026 Titouan Fourneau</p></footer>
+</body>
+</html>

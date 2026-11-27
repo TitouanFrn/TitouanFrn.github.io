@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1. Contrôleur, navigation manuelle et PID — TurtleBot3</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a href="turtlebot3.html" class="back-link">&larr; Retour au projet TurtleBot3</a>
+
+<header>
+<h1>1. Contrôleur, navigation manuelle et PID</h1>
+<p>Commandes de vitesse, machine à états, odométrie et asservissements.</p>
+</header>
+
+<div class="section">
+<h2>Le contrôleur</h2>
+<p>Le nœud <code>controleur.cpp</code> publie une commande de vitesse sur <code>/cmd_vel</code> à chaque tour de boucle. Les fonctions de base sont <code>avancer(v)</code>, <code>reculer(v)</code>, <code>pivoter(z)</code> et <code>arreter()</code> : chacune remplit un message <code>geometry_msgs::Twist</code> et le publie. Les vitesses sont limitées (0,07 m/s et 4 rad/s dans la version finale), et un gestionnaire de <kbd>CTRL+C</kbd> arrête le robot proprement.</p><pre><code>void avancer(double v) {
+  geometry_msgs::Twist twist;
+  if (v > MAX_LINEAR_SPEED)  v = MAX_LINEAR_SPEED;
+  if (v < -MAX_LINEAR_SPEED) v = -MAX_LINEAR_SPEED;
+  twist.linear.x = v;
+  cmd_vel_pub.publish(twist);
+}</code></pre>
+</div>
+
+<div class="section">
+<h2>Navigation manuelle</h2>
+<p>Une <strong>machine à états finis</strong> (un <code>switch</code> dans <code>move()</code>) gère les modes : manuel, autonome standard et, avec le service, autonome turbo. Le clavier est lu par <code>key_input_node</code> et le contrôleur garde la dernière touche reçue.</p><table>
+<tr><th>Touche</th><th>Action</th></tr>
+<tr><td>m</td><td>passer en mode manuel</td></tr>
+<tr><td>a</td><td>passer en mode autonome</td></tr>
+<tr><td>z / s</td><td>avancer / reculer</td></tr>
+<tr><td>q / d</td><td>pivoter à gauche / à droite</td></tr>
+<tr><td>o ou espace</td><td>arrêt</td></tr>
+<tr><td>+ / -</td><td>vitesse linéaire ±0,02 m/s (0,01 m/s mini)</td></tr>
+<tr><td>* / /</td><td>vitesse angulaire ±0,1 rad/s (0,1 rad/s mini)</td></tr>
+</table>
+<p>On peut donc régler la vitesse pendant que le robot roule, sans dépasser les valeurs maximales du TurtleBot3.</p></div>
+
+<div class="section">
+<h2>Localisation par odométrie</h2>
+<p>La position est calculée par la carte OpenCR et publiée sur <code>/odom</code>. Le contrôleur en tire (x, y) et convertit le quaternion en angle de lacet avec <code>tf::getYaw</code>.</p><pre><code>void odomCallback(const nav_msgs::Odometry::ConstPtr &msg) {
+  x = msg->pose.pose.position.x;
+  y = msg->pose.pose.position.y;
+  theta = tf::getYaw(msg->pose.pose.orientation);
+  current_speed = msg->twist.twist.linear.x;
+}</code></pre>
+</div>
+
+<div class="section">
+<h2>Aller vers un point</h2>
+<p>Pour atteindre un point (x<sub>c</sub>, y<sub>c</sub>), le robot fait deux étapes : <strong>pivoter vers la cible</strong>, puis <strong>avancer en ligne droite</strong>. À chaque tour de boucle, il recalcule la distance restante et l'angle à viser :</p>
+<div class="math-block"><p>d = √((x<sub>c</sub> − x)² + (y<sub>c</sub> − y)²)<br>θ<sub>c</sub> = atan2(y<sub>c</sub> − y, x<sub>c</sub> − x)</p></div><div class="img-container"><img src="turtlebot3/trajectoire.jpg" alt="Trajectoire du robot vers la cible (1 ; 1)" loading="lazy"><p class="desc">Trajectoire vers la cible (1 ; 1) en mode standard (0,15 m/s) et turbo (0,22 m/s) : une ligne droite dans les deux cas.</p></div>
+</div>
+
+<div class="section">
+<h2>Asservissement en angle</h2>
+<p>Un correcteur PID donne la vitesse de rotation à partir de l'écart d'angle, ramené dans [−π, π] par la fonction fournie <code>cal_delta_Theta</code> pour que le robot tourne toujours dans le sens le plus court. La rotation s'arrête quand l'erreur est inférieure à 0,05 rad (environ 3°).</p><pre><code>double delta_theta = cal_delta_Theta(theta_target, theta);
+double P = Kp_angle * delta_theta;
+integral_angle += delta_theta * dt;
+double I = Ki_angle * integral_angle;
+double D = Kd_angle * (delta_theta - prev_error_angle) / dt;
+pivoter(P + I + D);</code></pre>
+</div>
+
+<div class="section">
+<h2>Asservissement en position</h2>
+<p>Quand le robot est bien orienté, un deuxième PID calcule la vitesse linéaire à partir de la distance restante. Comme la commande est proportionnelle à cette distance, le robot <strong>ralentit en approchant</strong>. L'étape se termine à moins de 2 cm de la cible. La commande est bornée entre 0 et la vitesse maximale du mode actif (le robot ne recule jamais en autonome), et l'intégrale n'est calculée que si la commande n'est pas déjà saturée (anti-windup).</p><table>
+<tr><th>Paramètre</th><th>Valeur</th></tr>
+<tr><td>Tolérance de position</td><td>±0,02 m</td></tr>
+<tr><td>Tolérance d'angle</td><td>±0,05 rad</td></tr>
+<tr><td>Gains de position</td><td>Kp = 0,5 ; Ki = 0,05 ; Kd = 0,05</td></tr>
+<tr><td>Gains d'angle</td><td>Kp = 0,5 ; Ki = 0 ; Kd = 0,05</td></tr>
+<tr><td>Vitesse max. autonome</td><td>0,15 m/s (standard), 0,22 m/s (turbo)</td></tr>
+<tr><td>Anti-windup</td><td>intégrale de position bornée à 0,4</td></tr>
+</table>
+</div>
+
+<div class="section">
+<h2>Pourquoi ces gains</h2>
+<ul>
+<li><strong>Kp = 0,5.</strong> On commande une vitesse, donc le robot se comporte comme un intégrateur : un P seul donne une approche exponentielle sans dépassement, de constante de temps 1/Kp = 2 s. Plus fort, le robot freine plus tard ; plus faible, la fin de l'approche devient très lente.</li>
+<li><strong>Ki position = 0,05.</strong> Près de la cible, le terme P est trop faible pour vaincre les frottements : sans Ki, le robot peut se bloquer à quelques centimètres en simulation. On le garde petit (environ Kp/10) pour éviter le dépassement.</li>
+<li><strong>Ki angle = 0.</strong> La rotation s'arrête avec le critère de tolérance, et un Ki élevé (0,5) fait sortir le robot de la tolérance en simulation.</li>
+<li><strong>Kd = 0,05.</strong> Il amortit un peu, mais amplifie le bruit de l'odométrie (division par dt). Un Kd = 2 double presque le temps d'arrivée.</li>
+</ul></div>
+
+<div class="section">
+<h2>Améliorations de la précision</h2>
+<p>Pendant les premiers essais, le robot dérivait pendant l'avance (inertie en fin de rotation). Deux corrections ont été ajoutées :</p>
+<ul>
+<li><strong>correction de cap</strong> pendant l'avance : une vitesse angulaire proportionnelle à l'erreur de cap (gain 1,5, limitée à ±1 rad/s), coupée à moins de 10 cm de la cible ;</li>
+<li><strong>ré-alignement</strong> : si l'erreur de cap dépasse 0,6 rad à plus de 15 cm de la cible, le contrôleur repasse à l'étape de rotation.</li>
+</ul>
+<div class="note"><strong>Résultat :</strong> pour la cible (1 ; 1), le robot pivote d'environ 45°, parcourt √2 ≈ 1,41 m et s'arrête en (0,99 ; 1,00), à moins de 2 cm. Avant les corrections, la position finale était (1,40 ; 1,53).</div></div>
+
+
+<footer><p>&copy; 2026 Titouan Fourneau</p></footer>
+</body>
+</html>
